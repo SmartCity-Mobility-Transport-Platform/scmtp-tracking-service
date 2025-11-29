@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package tracking;
+
+service TrackingService {
+  // Server-side streaming: client subscribes to locations for a given route.
+  rpc StreamVehicleLocation (VehicleRequest) returns (stream VehicleLocation);
+
+  // Unary: vehicles push their current location.
+  rpc UpdateVehicleLocation (VehicleLocation) returns (Ack);
+}
+
+message VehicleRequest {
+  string route_id = 1;
+}
+
+message VehicleLocation {
+  string vehicle_id = 1;
+  string route_id = 2;
+  double latitude = 3;
+  double longitude = 4;
+  int64 timestamp = 5;
+}
+
+message Ack {
+  bool success = 1;
+}
+
+
