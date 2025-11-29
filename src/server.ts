@@ -2,11 +2,16 @@ import path from "node:path";
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 
-const PROTO_PATH = path.join(__dirname, "proto", "tracking.proto");
+// Use a path that works both in TypeScript (src) and compiled JS (dist).
+// - When running from src: __dirname = <root>/src  -> ./proto
+// - When running from dist: __dirname = <root>/dist -> ./proto
+const PROTO_PATH = path.resolve(__dirname, "./proto/tracking.proto");
 
 // Load proto definition dynamically
 const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
-  keepCase: false,
+  // Preserve field names as defined in .proto (snake_case),
+  // so they line up with the proto schema and JSON sent via grpcurl.
+  keepCase: true,
   longs: String,
   enums: String,
   defaults: true,
@@ -87,9 +92,12 @@ function updateVehicleLocation(
   call: grpc.ServerUnaryCall<VehicleLocation, Ack>,
   callback: grpc.sendUnaryData<Ack>
 ): void {
-  const location = call.request;
+  // Normalise field names so both snake_case and camelCase work
+  const raw: any = call.request;
+  const routeId = raw.route_id ?? raw.routeId;
+  const vehicleId = raw.vehicle_id ?? raw.vehicleId;
 
-  if (!location.route_id || !location.vehicle_id) {
+  if (!routeId || !vehicleId) {
     callback({
       code: grpc.status.INVALID_ARGUMENT,
       message: "route_id and vehicle_id are required"
@@ -99,8 +107,11 @@ function updateVehicleLocation(
 
   const now = Date.now();
   const locWithTimestamp: VehicleLocation = {
-    ...location,
-    timestamp: location.timestamp || now.toString()
+    vehicle_id: vehicleId,
+    route_id: routeId,
+    latitude: raw.latitude,
+    longitude: raw.longitude,
+    timestamp: raw.timestamp || now.toString()
   };
 
   const routeSubscribers = subscribers.get(locWithTimestamp.route_id);
